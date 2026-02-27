@@ -1345,11 +1345,11 @@ input, select, textarea {
       <div class="manage-excel-section">
         <div class="excel-instruction">
           <span class="excel-instruction-icon">&#128161;</span>
-          <span>단어를 수정하려면 엑셀 양식을 다운로드해 수정 후 다시 업로드하세요</span>
+          <span>Excel(.xlsx), CSV, Numbers(CSV로 내보내기) 형식을 지원합니다</span>
         </div>
         <div class="manage-excel-actions">
           <button class="btn btn-primary" id="btnUploadExcelForCategory">
-            <span>&#128194;</span> 엑셀 업로드
+            <span>&#128194;</span> 파일 업로드
           </button>
           <button class="btn btn-outline" id="btnDownloadExcelForCategory">
             <span>&#11015;&#65039;</span> 엑셀 다운로드
@@ -1359,7 +1359,7 @@ input, select, textarea {
     </div>
 
     <!-- 숨겨진 파일 인풋 -->
-    <input type="file" id="excelFileInputManage" accept=".xlsx,.xls,.csv" style="display:none;">
+    <input type="file" id="excelFileInputManage" accept=".xlsx,.xls,.csv,.numbers" style="display:none;">
 
     <!-- 카테고리 추가/수정 모달 -->
     <div class="modal-overlay" id="categoryModal">
@@ -1385,6 +1385,32 @@ input, select, textarea {
         <div class="modal-footer">
           <button class="btn btn-outline" id="confirmModalCancelBtn">취소</button>
           <button class="btn btn-danger" id="confirmModalConfirmBtn">삭제</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Numbers 업로드 안내 모달 -->
+    <div class="modal-overlay" id="numbersGuideModal">
+      <div class="modal-content">
+        <div class="modal-header">&#127827; Numbers 파일 업로드 방법</div>
+        <div class="modal-body">
+          <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:14px;">
+            Numbers 파일은 직접 업로드가 지원되지 않습니다.<br>
+            아래 방법으로 <strong style="color:var(--accent);">CSV</strong>로 변환 후 업로드해 주세요.
+          </p>
+          <ol style="font-size:0.88rem; color:var(--text-secondary); padding-left:18px; line-height:2;">
+            <li>Numbers에서 파일 열기</li>
+            <li>오른쪽 상단 <strong>···</strong> (더보기) 탭</li>
+            <li><strong>내보내기</strong> 선택</li>
+            <li><strong>CSV</strong> 선택 후 저장</li>
+            <li>이 앱에서 저장한 CSV 파일 업로드</li>
+          </ol>
+          <div style="margin-top:14px; padding:10px 12px; background:var(--accent-light); border-radius:var(--radius-sm); font-size:0.82rem; color:var(--text-muted);">
+            &#128204; 첫 번째 열: 단어 &nbsp;|&nbsp; 두 번째 열: 뜻
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary" id="numbersGuideCloseBtn">확인</button>
         </div>
       </div>
     </div>
@@ -1524,12 +1550,13 @@ input, select, textarea {
 // TODO: Firebase 콘솔에서 프로젝트 생성 후 아래 값을 교체하세요
 // firebase.google.com → 프로젝트 → 프로젝트 설정 → 웹 앱 → 구성 복사
 const FIREBASE_CONFIG = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyBYJ5C6pWGp6uTvL-ymarLOJmVN2ibNeTs",
+  authDomain: "wordquiz-42674.firebaseapp.com",
+  projectId: "wordquiz-42674",
+  storageBucket: "wordquiz-42674.firebasestorage.app",
+  messagingSenderId: "424837845832",
+  appId: "1:424837845832:web:3cdc2fdc992d63f06e597d",
+  measurementId: "G-29H927REZT"
 };
 
 let firebaseApp = null;
@@ -2110,8 +2137,21 @@ function closeConfirmDialog() {
   _confirmCallback = null;
 }
 
-// ===================== Excel Import (per category) =====================
+// ===================== Numbers Guide Modal =====================
+function showNumbersGuide() {
+  document.getElementById('numbersGuideModal').classList.add('active');
+}
+function closeNumbersGuide() {
+  document.getElementById('numbersGuideModal').classList.remove('active');
+}
+
+// ===================== Excel/CSV Import (per category) =====================
 function importExcelForCategory(file, category) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (ext === 'numbers') {
+    showNumbersGuide();
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
@@ -2865,6 +2905,7 @@ function startApp() {
     if (e.key === 'Enter') document.getElementById('categoryModalConfirmBtn').click();
     if (e.key === 'Escape') closeCategoryModal();
   });
+  document.getElementById('numbersGuideCloseBtn').addEventListener('click', closeNumbersGuide);
   document.getElementById('confirmModalCancelBtn').addEventListener('click', closeConfirmDialog);
   document.getElementById('confirmModalConfirmBtn').addEventListener('click', () => {
     if (_confirmCallback) _confirmCallback();
