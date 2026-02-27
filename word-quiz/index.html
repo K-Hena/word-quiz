@@ -1,0 +1,2504 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>단어 시험 앱</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+/* ========== CSS Variables ========== */
+:root {
+  --bg-primary: #1a1a1a;
+  --bg-secondary: #242424;
+  --bg-card: #2e2e2e;
+  --text-primary: #f5f5f5;
+  --text-secondary: #cccccc;
+  --text-muted: #888888;
+  --border-color: #3a3a3a;
+  --accent: #ff1493;
+  --accent-hover: #ff4db8;
+  --accent-light: #3d0a26;
+  --danger: #ff6b6b;
+  --danger-hover: #ff8585;
+  --success: #00d4aa;
+  --success-bg: #0a2d24;
+  --danger-bg: #2d0a0a;
+  --warning: #ffa500;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.5);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.6);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+[data-theme="dark"] {
+  --bg-primary: #0a0a0a;
+  --bg-secondary: #141414;
+  --bg-card: #1e1e1e;
+  --text-primary: #ffffff;
+  --text-secondary: #e0e0e0;
+  --text-muted: #777777;
+  --border-color: #2a2a2a;
+  --accent: #ff1493;
+  --accent-hover: #ff4db8;
+  --accent-light: #3d0a26;
+  --danger: #ff4444;
+  --danger-hover: #ff6666;
+  --success: #00d4aa;
+  --success-bg: #0a2d24;
+  --danger-bg: #2d0a0a;
+  --warning: #ffa500;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.6);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.7);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.8);
+}
+
+/* ========== Reset & Base ========== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans KR', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  transition: background var(--transition), color var(--transition);
+  min-height: 100vh;
+}
+
+/* ========== Header ========== */
+.header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  padding: 16px 20px 0;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: var(--shadow-sm);
+}
+
+.header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.header-top h1 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.theme-toggle {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  padding: 6px 14px;
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.theme-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ========== Tab Navigation ========== */
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px 16px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+}
+
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* ========== Main Content ========== */
+.main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px 16px 40px;
+}
+
+.screen {
+  display: none;
+  animation: fadeIn 0.3s ease;
+}
+
+.screen.active {
+  display: block;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ========== Card ========== */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: all var(--transition);
+}
+
+.card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 16px;
+  color: var(--text-primary);
+}
+
+/* ========== Form ========== */
+.form-group {
+  margin-bottom: 12px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  transition: border-color var(--transition);
+  outline: none;
+}
+
+.form-group input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 20, 147, 0.15);
+}
+
+/* ========== Buttons ========== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--accent-hover);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-danger:hover {
+  background: var(--danger-hover);
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+}
+
+.btn-outline:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-light);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.btn-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ========== Word List ========== */
+.word-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px 0;
+}
+
+.word-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
+  transition: background var(--transition);
+}
+
+.word-item:last-child {
+  border-bottom: none;
+}
+
+.word-item-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.word-item-word {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+}
+
+.word-item-meaning {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.word-item-date {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.word-item .btn-delete {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 1.1rem;
+  transition: all var(--transition);
+  flex-shrink: 0;
+  margin-left: 8px;
+}
+
+.word-item .btn-delete:hover {
+  color: var(--danger);
+  background: var(--danger-bg);
+}
+
+.empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+}
+
+.empty-icon {
+  font-size: 2.5rem;
+  margin-bottom: 8px;
+}
+
+.empty-state-icon {
+  font-size: 2.5rem;
+  margin-bottom: 8px;
+}
+
+.empty-state p {
+  font-size: 0.9rem;
+}
+
+.empty-hint {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* ========== Quiz ========== */
+.quiz-setup .mode-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.mode-card {
+  background: var(--bg-primary);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px 16px;
+  cursor: pointer;
+  text-align: center;
+  transition: all var(--transition);
+}
+
+.mode-card:hover {
+  border-color: var(--accent);
+}
+
+.mode-card.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.mode-card-icon {
+  font-size: 1.8rem;
+  margin-bottom: 6px;
+}
+
+.mode-card-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.quiz-progress {
+  margin-bottom: 20px;
+}
+
+.quiz-progress-bar {
+  height: 6px;
+  background: var(--bg-primary);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+
+.quiz-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+.quiz-progress-text {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-align: right;
+}
+
+.quiz-question {
+  text-align: center;
+  padding: 28px 16px;
+  margin-bottom: 20px;
+}
+
+.quiz-question-label {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.quiz-question-text {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.quiz-options {
+  display: grid;
+  gap: 10px;
+}
+
+.quiz-option {
+  background: var(--bg-card);
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 14px 18px;
+  font-size: 0.95rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition);
+  text-align: left;
+  width: 100%;
+}
+
+.quiz-option:hover:not(.disabled) {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.quiz-option.correct {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.quiz-option.wrong {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.quiz-option.disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.quiz-option.disabled.correct {
+  opacity: 1;
+}
+
+/* ========== Typing Answer ========== */
+.quiz-type-area {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quiz-type-input {
+  width: 100%;
+  padding: 14px 18px;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  outline: none;
+  transition: all var(--transition);
+}
+
+.quiz-type-input:focus {
+  border-color: var(--accent);
+}
+
+.quiz-type-input.correct {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.quiz-type-input.wrong {
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.quiz-type-answer-reveal {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  padding: 8px 12px;
+  background: var(--bg-primary);
+  border-radius: var(--radius-sm);
+  display: none;
+}
+
+.quiz-type-answer-reveal.show {
+  display: block;
+}
+
+/* ========== Result ========== */
+.result-score {
+  text-align: center;
+  padding: 32px 16px;
+}
+
+.result-score-number {
+  font-size: 3rem;
+  font-weight: 800;
+  color: var(--accent);
+  line-height: 1.1;
+}
+
+.result-score-label {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.result-progress-bar {
+  height: 12px;
+  background: var(--bg-primary);
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 20px 0;
+}
+
+.result-progress-fill {
+  height: 100%;
+  border-radius: 6px;
+  transition: width 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  width: 0;
+}
+
+.result-progress-fill.success {
+  background: linear-gradient(90deg, var(--success), #34e89e);
+}
+
+.result-progress-fill.warning {
+  background: linear-gradient(90deg, var(--warning), #ffbe0b);
+}
+
+.result-progress-fill.danger {
+  background: linear-gradient(90deg, var(--danger), #ff8fa3);
+}
+
+.result-wrong-list {
+  list-style: none;
+}
+
+.result-wrong-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.result-wrong-item:last-child {
+  border-bottom: none;
+}
+
+.result-wrong-word {
+  font-weight: 600;
+}
+
+.result-wrong-meaning {
+  color: var(--text-secondary);
+}
+
+/* ========== Review Screen ========== */
+.review-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.review-count {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+/* ========== Toast ========== */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.toast {
+  background: var(--text-primary);
+  color: var(--bg-primary);
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  box-shadow: var(--shadow-lg);
+  animation: toastIn 0.3s ease, toastOut 0.3s ease 2s forwards;
+  pointer-events: auto;
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes toastOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(12px); }
+}
+
+/* ========== Word Count Badge ========== */
+.word-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+/* ========== Category Chips ========== */
+.category-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  transition: all 0.2s;
+  gap: 6px;
+  user-select: none;
+}
+
+.category-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.category-chip.active {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+
+.category-chip .chip-count {
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(0,0,0,0.1);
+  padding: 1px 6px;
+  border-radius: 10px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.category-chip.active .chip-count {
+  background: rgba(255,255,255,0.25);
+}
+
+/* ========== Category Badge (word list) ========== */
+.category-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--accent-light);
+  color: var(--accent);
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+/* ========== Quiz Category Warning ========== */
+.quiz-category-warning {
+  font-size: 0.8rem;
+  color: var(--danger);
+  margin-top: 8px;
+  display: none;
+}
+
+/* ========== Number input ========== */
+.quiz-count-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.quiz-count-row label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.quiz-count-row input {
+  width: 80px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  outline: none;
+  text-align: center;
+}
+
+.quiz-count-row input:focus {
+  border-color: var(--accent);
+}
+
+.quiz-count-row .count-hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ========== Scrollbar ========== */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 3px; }
+
+/* ========== Search (legacy) ========== */
+.search-box {
+  margin-bottom: 12px;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 8px 14px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color var(--transition);
+}
+
+.search-box input:focus {
+  border-color: var(--accent);
+}
+
+/* ===== Manage Tab Redesign ===== */
+.manage-view { display: none; }
+.manage-view.active { display: block; }
+
+.manage-view-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.manage-view-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0 0 4px 0;
+}
+
+.manage-view-subtitle {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* Category Cards Grid */
+.category-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.category-card {
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 20px;
+  transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.category-card:not(.add-category-card):hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+.category-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.category-card-name-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.category-card-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.category-card-name:hover {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.category-card-name-input {
+  width: 100%;
+  padding: 3px 6px;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.btn-edit-cat {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 4px;
+  border-radius: 4px;
+  transition: color var(--transition), background var(--transition);
+  flex-shrink: 0;
+}
+
+.btn-edit-cat:hover { color: var(--accent); background: var(--accent-light); }
+
+.category-card-count {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+.category-card-count span {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.category-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.category-card-actions .btn {
+  flex: 1;
+  font-size: 0.78rem;
+  padding: 6px 10px;
+}
+
+/* View Words Button */
+.btn-view-words {
+  background: var(--accent-light);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.btn-view-words:hover { background: var(--accent); color: #fff; }
+
+/* Add Category Card */
+.add-category-card {
+  border: 2px dashed var(--accent);
+  background: var(--accent-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 140px;
+  cursor: pointer;
+  transition: background var(--transition), transform var(--transition);
+}
+.add-category-card:hover {
+  background: rgba(255, 20, 147, 0.2);
+  transform: translateY(-2px);
+}
+.add-category-card-inner {
+  text-align: center;
+}
+.add-category-icon {
+  font-size: 2rem;
+  color: var(--accent);
+  display: block;
+  margin-bottom: 8px;
+}
+.add-category-label {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Back Button */
+.btn-back {
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  margin-bottom: 4px;
+  transition: color var(--transition);
+  display: block;
+}
+.btn-back:hover { color: var(--accent-hover); }
+
+/* Search Wrapper */
+.search-wrapper {
+  margin-bottom: 12px;
+}
+.search-input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  transition: border-color var(--transition);
+}
+.search-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+
+/* Word Count */
+.manage-word-count {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+/* Word List (read-only, no delete button) */
+.word-item-manage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  margin-bottom: 6px;
+}
+.word-item-manage .word-text {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  min-width: 100px;
+}
+.word-item-manage .meaning-text {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  flex: 1;
+}
+
+/* Excel Section */
+.manage-excel-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-color);
+}
+.excel-instruction {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--accent-light);
+  border-left: 3px solid var(--accent);
+  padding: 10px 12px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+.excel-instruction-icon { font-size: 1rem; }
+.manage-excel-actions {
+  display: flex;
+  gap: 8px;
+}
+.manage-excel-actions .btn { flex: 1; }
+
+/* Modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.65);
+  z-index: 600;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.active { display: flex; }
+.modal-content {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  max-width: 380px;
+  width: 90%;
+  box-shadow: var(--shadow-lg);
+}
+.modal-header {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 16px;
+}
+.modal-body {
+  margin-bottom: 20px;
+}
+.modal-body input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  transition: border-color var(--transition);
+}
+.modal-body input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+.modal-footer {
+  display: flex;
+  gap: 8px;
+}
+.modal-footer .btn { flex: 1; }
+.confirm-message {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ========== Responsive ========== */
+@media (max-width: 480px) {
+  .header-top h1 { font-size: 1.1rem; }
+  .tab-btn { padding: 8px 10px; font-size: 0.8rem; }
+  .main { padding: 16px 12px 32px; }
+  .card { padding: 16px; }
+  .quiz-question-text { font-size: 1.3rem; }
+  .result-score-number { font-size: 2.4rem; }
+  .mode-cards { grid-template-columns: 1fr; }
+  .btn-group { flex-direction: column; }
+  .btn-group .btn { width: 100%; }
+  .category-chips { gap: 6px; }
+  .category-chip { padding: 5px 10px; font-size: 12px; }
+  .category-cards-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-top">
+    <h1>단어 시험</h1>
+    <button class="theme-toggle" id="themeToggle" aria-label="테마 변경">
+      <span id="themeIcon">&#9789;</span>
+      <span id="themeLabel">다크</span>
+    </button>
+  </div>
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="manage">단어 관리</button>
+    <button class="tab-btn" data-tab="quiz">시험하기</button>
+    <button class="tab-btn" data-tab="review">복습하기</button>
+  </nav>
+</header>
+
+<!-- Main -->
+<main class="main">
+
+  <!-- ===== Screen: Manage ===== -->
+  <section class="screen active" id="screen-manage">
+
+    <!-- 카테고리 카드 뷰 (기본 화면) -->
+    <div id="manageCategoryView" class="manage-view active">
+      <div class="manage-view-header">
+        <div>
+          <h2 class="manage-view-title">단어 카테고리</h2>
+          <p class="manage-view-subtitle">카테고리를 선택하여 단어를 확인하거나 엑셀로 관리하세요</p>
+        </div>
+      </div>
+      <div class="category-cards-grid" id="categoryCardsGrid">
+        <!-- JS로 렌더링 -->
+      </div>
+    </div>
+
+    <!-- 카테고리 단어 목록 뷰 -->
+    <div id="manageWordListView" class="manage-view">
+      <div class="manage-view-header">
+        <button class="btn-back" id="btnBackToCategoryView">&larr; 뒤로</button>
+        <h2 class="manage-view-title" id="manageListCategoryName"></h2>
+      </div>
+      <div class="search-wrapper">
+        <input type="text" class="search-input" id="manageSearchInput" placeholder="단어 또는 뜻 검색..." autocomplete="off">
+      </div>
+      <div id="manageWordCount" class="manage-word-count"></div>
+      <ul class="word-list" id="manageWordListUl"></ul>
+      <div class="empty-state" id="manageEmptyState" style="display:none;">
+        <div class="empty-icon">&#128218;</div>
+        <p>등록된 단어가 없습니다.</p>
+        <p class="empty-hint">아래 버튼으로 엑셀 파일을 업로드하세요.</p>
+      </div>
+      <div class="manage-excel-section">
+        <div class="excel-instruction">
+          <span class="excel-instruction-icon">&#128161;</span>
+          <span>단어를 수정하려면 엑셀 양식을 다운로드해 수정 후 다시 업로드하세요</span>
+        </div>
+        <div class="manage-excel-actions">
+          <button class="btn btn-primary" id="btnUploadExcelForCategory">
+            <span>&#128194;</span> 엑셀 업로드
+          </button>
+          <button class="btn btn-outline" id="btnDownloadExcelForCategory">
+            <span>&#11015;&#65039;</span> 엑셀 다운로드
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 숨겨진 파일 인풋 -->
+    <input type="file" id="excelFileInputManage" accept=".xlsx,.xls,.csv" style="display:none;">
+
+    <!-- 카테고리 추가/수정 모달 -->
+    <div class="modal-overlay" id="categoryModal">
+      <div class="modal-content">
+        <div class="modal-header" id="categoryModalTitle">새 카테고리 추가</div>
+        <div class="modal-body">
+          <input type="text" id="categoryModalInput" placeholder="카테고리 이름 입력..." maxlength="30">
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" id="categoryModalCancelBtn">취소</button>
+          <button class="btn btn-primary" id="categoryModalConfirmBtn">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 확인 다이얼로그 모달 -->
+    <div class="modal-overlay" id="confirmModal">
+      <div class="modal-content">
+        <div class="modal-header" id="confirmModalTitle">확인</div>
+        <div class="modal-body">
+          <p class="confirm-message" id="confirmModalMessage"></p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline" id="confirmModalCancelBtn">취소</button>
+          <button class="btn btn-danger" id="confirmModalConfirmBtn">삭제</button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ===== Screen: Quiz ===== -->
+  <section class="screen" id="screen-quiz">
+
+    <!-- Quiz Setup -->
+    <div id="quizSetup">
+      <div class="card">
+        <div class="card-title">시험 모드 선택</div>
+        <div class="quiz-setup">
+          <div class="mode-cards">
+            <div class="mode-card selected" data-mode="word_to_meaning">
+              <div class="mode-card-icon">&#127468;&#127463;</div>
+              <div class="mode-card-label">단어 &#8594; 뜻</div>
+            </div>
+            <div class="mode-card" data-mode="meaning_to_word">
+              <div class="mode-card-icon">&#127472;&#127479;</div>
+              <div class="mode-card-label">뜻 &#8594; 단어</div>
+            </div>
+          </div>
+
+          <div class="card-title" style="font-size:0.9rem; margin-bottom:10px;">카테고리 선택</div>
+          <div class="category-chips" id="quizCategoryChips"></div>
+          <div class="quiz-category-warning" id="quizCategoryWarning">선택한 카테고리에 단어가 4개 미만입니다. (최소 4개 필요)</div>
+
+          <div class="quiz-count-row">
+            <label for="quizCount">문제 수</label>
+            <input type="number" id="quizCount" min="1" value="10">
+            <span class="count-hint" id="quizCountHint">/ 0개</span>
+          </div>
+          <button class="btn btn-primary btn-full" id="btnStartQuiz">시험 시작</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quiz In Progress -->
+    <div id="quizInProgress" style="display:none;">
+      <div class="card">
+        <div class="quiz-progress">
+          <div class="quiz-progress-bar">
+            <div class="quiz-progress-fill" id="quizProgressFill"></div>
+          </div>
+          <div class="quiz-progress-text" id="quizProgressText">1 / 10</div>
+        </div>
+        <div class="quiz-question">
+          <div class="quiz-question-label" id="quizQuestionLabel">단어</div>
+          <div class="quiz-question-text" id="quizQuestionText"></div>
+        </div>
+        <div class="quiz-options" id="quizOptions"></div>
+      </div>
+    </div>
+
+    <!-- Quiz Result -->
+    <div id="quizResult" style="display:none;">
+      <div class="card">
+        <div class="result-score">
+          <div class="result-score-number" id="resultScoreNumber">0/0</div>
+          <div class="result-score-label" id="resultScoreLabel">0%</div>
+        </div>
+        <div class="result-progress-bar">
+          <div class="result-progress-fill" id="resultProgressFill"></div>
+        </div>
+      </div>
+      <div class="card" id="resultWrongCard" style="display:none;">
+        <div class="card-title">틀린 단어</div>
+        <ul class="result-wrong-list" id="resultWrongList"></ul>
+      </div>
+      <div class="btn-group" style="margin-top:12px;">
+        <button class="btn btn-primary" id="btnRetryQuiz">다시 시험보기</button>
+        <button class="btn btn-outline" id="btnGoReview">복습하기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Screen: Review ===== -->
+  <section class="screen" id="screen-review">
+
+    <!-- Review List -->
+    <div id="reviewList">
+      <div class="card">
+        <div class="review-info">
+          <div class="card-title" style="margin-bottom:0;">틀린 단어 목록</div>
+          <span class="review-count" id="reviewCount">0개</span>
+        </div>
+        <div class="category-chips" id="reviewCategoryChips"></div>
+        <ul class="word-list" id="reviewWordList"></ul>
+        <div class="empty-state" id="reviewEmptyState" style="display:none;">
+          <div class="empty-state-icon">&#127942;</div>
+          <p>틀린 단어가 없습니다. 대단해요!</p>
+        </div>
+      </div>
+      <div class="btn-group" style="margin-top:12px;">
+        <button class="btn btn-primary" id="btnStartReview">복습 시험 시작</button>
+        <button class="btn btn-danger btn-sm" id="btnClearReview">목록 초기화</button>
+      </div>
+    </div>
+
+    <!-- Review Quiz (reuses quiz UI dynamically) -->
+    <div id="reviewQuizArea" style="display:none;"></div>
+  </section>
+
+</main>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ==================================================================
+   Word Quiz App - Single File Application
+   ================================================================== */
+
+// ===================== Storage Keys =====================
+const STORAGE_KEYS = {
+  WORDS: 'wq_words',
+  WRONG: 'wq_wrong',
+  THEME: 'wq_theme',
+  FIRST_VISIT: 'wq_first_visit',
+};
+
+const DEFAULT_CATEGORY = '기타';
+
+// ===================== State =====================
+const state = {
+  words: [],
+  wrongWords: [],
+  emptyCategories: [],
+  currentQuiz: null,       // { mode, questions, currentIndex, score, wrongAnswers }
+  reviewQuiz: null,
+  selectedQuizCategory: '전체',
+  selectedManageCategory: '전체',
+  selectedReviewCategory: '전체',
+  currentManageView: 'categories', // 'categories' | 'wordList'
+  selectedManageCategoryForWords: null, // 현재 보고 있는 카테고리명
+  _pendingExcelCategory: null,
+};
+
+// ===================== Sample Data =====================
+const SAMPLE_WORDS = [
+  { word: 'ephemeral', meaning: '일시적인', category: 'TOEFL' },
+  { word: 'ubiquitous', meaning: '어디에나 있는', category: 'TOEFL' },
+  { word: 'pragmatic', meaning: '실용적인', category: 'TOEFL' },
+  { word: 'ambiguous', meaning: '모호한', category: 'TOEIC' },
+  { word: 'resilient', meaning: '회복력 있는', category: 'TOEIC' },
+  { word: 'deadline', meaning: '마감 기한', category: 'TOEIC' },
+  { word: 'negotiate', meaning: '협상하다', category: 'TOEIC' },
+  { word: 'spreadsheet', meaning: '스프레드시트', category: '컴퓨터활용능력' },
+  { word: 'database', meaning: '데이터베이스', category: '컴퓨터활용능력' },
+  { word: 'algorithm', meaning: '알고리즘', category: '컴퓨터활용능력' },
+  { word: 'concatenate', meaning: '연결하다', category: '컴퓨터활용능력' },
+  { word: 'verbose', meaning: '장황한', category: 'TOEFL' },
+];
+
+// ===================== Utilities =====================
+function generateId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxx-xxxx-xxxx'.replace(/x/g, () =>
+    Math.floor(Math.random() * 16).toString(16)
+  );
+}
+
+function saveWords() {
+  localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(state.words));
+}
+
+function saveWrongWords() {
+  localStorage.setItem(STORAGE_KEYS.WRONG, JSON.stringify(state.wrongWords));
+}
+
+function loadData() {
+  try {
+    state.words = JSON.parse(localStorage.getItem(STORAGE_KEYS.WORDS)) || [];
+  } catch { state.words = []; }
+  try {
+    state.wrongWords = JSON.parse(localStorage.getItem(STORAGE_KEYS.WRONG)) || [];
+  } catch { state.wrongWords = []; }
+
+  // Load empty categories
+  state.emptyCategories = JSON.parse(localStorage.getItem('wq_empty_cats') || '[]');
+
+  // Migration: add category field if missing
+  migrateData();
+}
+
+function migrateData() {
+  let wordsMigrated = false;
+  for (const w of state.words) {
+    if (!w.category) {
+      w.category = DEFAULT_CATEGORY;
+      wordsMigrated = true;
+    }
+  }
+  if (wordsMigrated) saveWords();
+
+  let wrongMigrated = false;
+  for (const w of state.wrongWords) {
+    if (!w.category) {
+      // Try to find category from main word list
+      const mainWord = state.words.find(mw => mw.id === w.wordId);
+      w.category = mainWord ? mainWord.category : DEFAULT_CATEGORY;
+      wrongMigrated = true;
+    }
+  }
+  if (wrongMigrated) saveWrongWords();
+}
+
+function getCategories() {
+  const fromWords = [...new Set(state.words.map(w => w.category || DEFAULT_CATEGORY))];
+  const empty = state.emptyCategories || [];
+  const all = [...new Set([...fromWords, ...empty])];
+  return all.sort();
+}
+
+function getWrongCategories() {
+  const cats = new Set();
+  for (const w of state.wrongWords) {
+    cats.add(w.category || DEFAULT_CATEGORY);
+  }
+  return [...cats].sort();
+}
+
+function getWordsByCategory(category) {
+  if (category === '전체') return state.words;
+  return state.words.filter(w => (w.category || DEFAULT_CATEGORY) === category);
+}
+
+function getWrongWordsByCategory(category) {
+  if (category === '전체') return state.wrongWords;
+  return state.wrongWords.filter(w => (w.category || DEFAULT_CATEGORY) === category);
+}
+
+function showToast(message) {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = 'toast';
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => toast.remove(), 2500);
+}
+
+function shuffleArray(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function formatDate(ts) {
+  const d = new Date(ts);
+  return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,'0')}.${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// ===================== Category Chip Renderer =====================
+function renderCategoryChips(containerId, categories, selectedCategory, countMap, onSelect) {
+  const container = document.getElementById(containerId);
+  if (!container) return;
+
+  const totalCount = Object.values(countMap).reduce((sum, c) => sum + c, 0);
+
+  let html = `<div class="category-chip ${selectedCategory === '전체' ? 'active' : ''}" data-category="전체">
+    전체 <span class="chip-count">${totalCount}</span>
+  </div>`;
+
+  for (const cat of categories) {
+    const count = countMap[cat] || 0;
+    html += `<div class="category-chip ${selectedCategory === cat ? 'active' : ''}" data-category="${escapeHtml(cat)}">
+      ${escapeHtml(cat)} <span class="chip-count">${count}</span>
+    </div>`;
+  }
+
+  container.innerHTML = html;
+
+  container.querySelectorAll('.category-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      onSelect(chip.dataset.category);
+    });
+  });
+}
+
+// ===================== Theme =====================
+function initTheme() {
+  const saved = localStorage.getItem(STORAGE_KEYS.THEME);
+  if (saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', 'dark');
+  }
+  updateThemeButton();
+}
+
+function toggleTheme() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  if (isDark) {
+    document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem(STORAGE_KEYS.THEME, 'light');
+  } else {
+    document.documentElement.setAttribute('data-theme', 'dark');
+    localStorage.setItem(STORAGE_KEYS.THEME, 'dark');
+  }
+  updateThemeButton();
+}
+
+function updateThemeButton() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.getElementById('themeIcon').innerHTML = isDark ? '&#9788;' : '&#9789;';
+  document.getElementById('themeLabel').textContent = isDark ? '라이트' : '다크';
+}
+
+// ===================== Tab Navigation =====================
+function switchTab(tabName) {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.tab === tabName);
+  });
+  document.querySelectorAll('.screen').forEach(screen => {
+    screen.classList.toggle('active', screen.id === `screen-${tabName}`);
+  });
+
+  if (tabName === 'manage') {
+    // Reset to category view and render
+    switchToCategoryView();
+  }
+  if (tabName === 'quiz') resetQuizSetup();
+  if (tabName === 'review') renderReviewList();
+}
+
+// ===================== Manage Tab: Category Cards View =====================
+function renderCategoryCardsView() {
+  const grid = document.getElementById('categoryCardsGrid');
+  const categories = getCategories();
+
+  grid.innerHTML = categories.map(cat => {
+    const count = state.words.filter(w => w.category === cat).length;
+    return `
+      <div class="category-card" data-category="${escapeHtml(cat)}">
+        <div class="category-card-top">
+          <div class="category-card-name-wrap">
+            <span class="category-card-name" title="더블클릭으로 이름 수정" data-category="${escapeHtml(cat)}">${escapeHtml(cat)}</span>
+          </div>
+          <button class="btn-edit-cat" title="이름 수정" data-category="${escapeHtml(cat)}">&#9998;&#65039;</button>
+        </div>
+        <div class="category-card-count"><span>${count}</span>개 단어</div>
+        <div class="category-card-actions">
+          <button class="btn-view-words" data-category="${escapeHtml(cat)}">&#128203; 단어 보기</button>
+          <button class="btn btn-sm btn-outline btn-upload-excel-cat" data-category="${escapeHtml(cat)}">&#128194; 업로드</button>
+          <button class="btn btn-sm btn-danger btn-delete-cat" data-category="${escapeHtml(cat)}">&#128465;&#65039;</button>
+        </div>
+      </div>
+    `;
+  }).join('') + `
+    <div class="category-card add-category-card" id="addCategoryCard">
+      <div class="add-category-card-inner">
+        <span class="add-category-icon">+</span>
+        <div class="add-category-label">새 카테고리 추가</div>
+      </div>
+    </div>
+  `;
+
+  // 이벤트 리스너 등록
+  // 단어 보기 버튼
+  grid.querySelectorAll('.btn-view-words').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      switchToWordListView(btn.dataset.category);
+    });
+  });
+
+  // 카드 클릭 (카드 배경 클릭 = 단어 보기)
+  grid.querySelectorAll('.category-card:not(.add-category-card)').forEach(card => {
+    card.addEventListener('click', e => {
+      if (!e.target.closest('button') && !e.target.closest('input') && !e.target.classList.contains('category-card-name')) {
+        switchToWordListView(card.dataset.category);
+      }
+    });
+  });
+
+  // 카테고리 이름 더블클릭 인라인 편집
+  grid.querySelectorAll('.category-card-name').forEach(span => {
+    span.addEventListener('dblclick', () => startInlineRename(span));
+  });
+
+  // 수정 버튼 클릭
+  grid.querySelectorAll('.btn-edit-cat').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const card = btn.closest('.category-card');
+      const nameSpan = card.querySelector('.category-card-name');
+      startInlineRename(nameSpan);
+    });
+  });
+
+  // 엑셀 업로드 버튼
+  grid.querySelectorAll('.btn-upload-excel-cat').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      state._pendingExcelCategory = btn.dataset.category;
+      document.getElementById('excelFileInputManage').click();
+    });
+  });
+
+  // 카테고리 삭제 버튼
+  grid.querySelectorAll('.btn-delete-cat').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const cat = btn.dataset.category;
+      showConfirmDialog(
+        '"' + cat + '" 카테고리와 포함된 모든 단어(' + state.words.filter(w => w.category === cat).length + '개)를 삭제하시겠습니까?',
+        () => deleteCategory(cat)
+      );
+    });
+  });
+
+  // + 새 카테고리 추가 카드
+  document.getElementById('addCategoryCard').addEventListener('click', () => {
+    showCategoryModal('add');
+  });
+}
+
+// ===================== Inline Category Rename =====================
+function startInlineRename(nameSpan) {
+  const oldName = nameSpan.dataset.category;
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'category-card-name-input';
+  input.value = oldName;
+  nameSpan.replaceWith(input);
+  input.focus();
+  input.select();
+
+  const finish = () => {
+    const newName = input.value.trim();
+    if (newName && newName !== oldName) {
+      renameCategory(oldName, newName);
+    } else {
+      renderCategoryCardsView(); // 변경 없으면 원복
+    }
+  };
+
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') finish();
+    if (e.key === 'Escape') renderCategoryCardsView();
+  });
+  input.addEventListener('blur', finish);
+}
+
+// ===================== View Switching =====================
+function switchToWordListView(category) {
+  state.currentManageView = 'wordList';
+  state.selectedManageCategoryForWords = category;
+  document.getElementById('manageCategoryView').classList.remove('active');
+  document.getElementById('manageWordListView').classList.add('active');
+  document.getElementById('manageListCategoryName').textContent = category;
+  document.getElementById('manageSearchInput').value = '';
+  renderManageWordList('');
+}
+
+function switchToCategoryView() {
+  state.currentManageView = 'categories';
+  state.selectedManageCategoryForWords = null;
+  document.getElementById('manageWordListView').classList.remove('active');
+  document.getElementById('manageCategoryView').classList.add('active');
+  renderCategoryCardsView();
+}
+
+// ===================== Manage Word List (read-only) =====================
+function renderManageWordList(filter) {
+  const category = state.selectedManageCategoryForWords;
+  let words = state.words.filter(w => w.category === category);
+  if (filter) {
+    const f = filter.toLowerCase();
+    words = words.filter(w => w.word.toLowerCase().includes(f) || w.meaning.toLowerCase().includes(f));
+  }
+
+  const ul = document.getElementById('manageWordListUl');
+  const emptyState = document.getElementById('manageEmptyState');
+  const countEl = document.getElementById('manageWordCount');
+
+  countEl.textContent = '총 ' + words.length + '개 단어';
+
+  if (words.length === 0) {
+    ul.innerHTML = '';
+    emptyState.style.display = 'block';
+    return;
+  }
+  emptyState.style.display = 'none';
+  ul.innerHTML = words.map(w => `
+    <li class="word-item-manage">
+      <span class="word-text">${escapeHtml(w.word)}</span>
+      <span class="meaning-text">${escapeHtml(w.meaning)}</span>
+    </li>
+  `).join('');
+}
+
+// ===================== Category Management =====================
+function addCategory(name) {
+  const trimmed = name.trim();
+  if (!trimmed) { showToast('카테고리 이름을 입력하세요.'); return; }
+  if (getCategories().includes(trimmed)) { showToast('이미 존재하는 카테고리입니다.'); return; }
+  if (!state.emptyCategories) state.emptyCategories = [];
+  state.emptyCategories.push(trimmed);
+  localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+  showToast('"' + trimmed + '" 카테고리가 추가되었습니다.');
+  renderCategoryCardsView();
+}
+
+function renameCategory(oldName, newName) {
+  const trimmed = newName.trim();
+  if (!trimmed) { showToast('카테고리 이름을 입력하세요.'); renderCategoryCardsView(); return; }
+  if (getCategories().includes(trimmed) && trimmed !== oldName) {
+    showToast('이미 존재하는 카테고리입니다.'); renderCategoryCardsView(); return;
+  }
+  // 모든 단어의 카테고리 이름 변경
+  state.words = state.words.map(w => w.category === oldName ? { ...w, category: trimmed } : w);
+  state.wrongWords = state.wrongWords.map(w => w.category === oldName ? { ...w, category: trimmed } : w);
+  // emptyCategories도 변경
+  if (state.emptyCategories) {
+    state.emptyCategories = state.emptyCategories.map(c => c === oldName ? trimmed : c);
+    localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+  }
+  saveWords(); saveWrongWords();
+  showToast('"' + oldName + '" → "' + trimmed + '" 이름이 변경되었습니다.');
+  renderCategoryCardsView();
+}
+
+function deleteCategory(category) {
+  state.words = state.words.filter(w => w.category !== category);
+  state.wrongWords = state.wrongWords.filter(w => w.category !== category);
+  if (state.emptyCategories) {
+    state.emptyCategories = state.emptyCategories.filter(c => c !== category);
+    localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+  }
+  saveWords(); saveWrongWords();
+  showToast('"' + category + '" 카테고리가 삭제되었습니다.');
+  renderCategoryCardsView();
+}
+
+// ===================== Category Modal =====================
+let _categoryModalCallback = null;
+function showCategoryModal(mode, existingName) {
+  existingName = existingName || '';
+  const modal = document.getElementById('categoryModal');
+  const title = document.getElementById('categoryModalTitle');
+  const input = document.getElementById('categoryModalInput');
+  title.textContent = mode === 'add' ? '새 카테고리 추가' : '카테고리 이름 수정';
+  input.value = existingName || '';
+  modal.classList.add('active');
+  input.focus();
+  _categoryModalCallback = (name) => {
+    if (mode === 'add') addCategory(name);
+    else renameCategory(existingName, name);
+  };
+}
+
+function closeCategoryModal() {
+  document.getElementById('categoryModal').classList.remove('active');
+}
+
+// ===================== Confirm Dialog =====================
+let _confirmCallback = null;
+function showConfirmDialog(message, onConfirm) {
+  document.getElementById('confirmModalMessage').textContent = message;
+  document.getElementById('confirmModal').classList.add('active');
+  _confirmCallback = onConfirm;
+}
+
+function closeConfirmDialog() {
+  document.getElementById('confirmModal').classList.remove('active');
+  _confirmCallback = null;
+}
+
+// ===================== Excel Import (per category) =====================
+function importExcelForCategory(file, category) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheet = workbook.Sheets[workbook.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+      let added = 0, skipped = 0;
+      const headerKeywords = ['단어', 'word', '영어', '뜻', 'meaning', '카테고리', 'category'];
+
+      rows.forEach((row, i) => {
+        const word = String(row[0] || '').trim();
+        const meaning = String(row[1] || '').trim();
+        if (!word || !meaning) return;
+        if (i === 0 && headerKeywords.some(k => word.toLowerCase().includes(k))) return;
+
+        const exists = state.words.some(w => w.word === word && w.category === category);
+        if (exists) { skipped++; return; }
+
+        state.words.push({
+          id: generateId(),
+          word,
+          meaning,
+          category,
+          addedDate: Date.now()
+        });
+        added++;
+      });
+
+      // 해당 카테고리가 emptyCategories에 있었다면 제거 (이제 단어가 있으므로)
+      if (added > 0 && state.emptyCategories) {
+        state.emptyCategories = state.emptyCategories.filter(c => c !== category);
+        localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+      }
+
+      saveWords();
+      showToast(added + '개 추가, ' + skipped + '개 중복 건너뜀');
+
+      // 현재 뷰에 맞게 렌더링 업데이트
+      if (state.currentManageView === 'categories') {
+        renderCategoryCardsView();
+      } else {
+        renderManageWordList(document.getElementById('manageSearchInput').value);
+      }
+    } catch(err) {
+      showToast('엑셀 파일을 읽는 중 오류가 발생했습니다.');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ===================== Excel Download (per category) =====================
+function downloadExcelForCategory(category) {
+  const words = state.words.filter(w => w.category === category);
+  if (words.length === 0) {
+    showToast('다운로드할 단어가 없습니다.');
+    return;
+  }
+
+  const wsData = [['단어', '뜻', '카테고리']];
+  words.forEach(w => wsData.push([w.word, w.meaning, w.category]));
+
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, category);
+  XLSX.writeFile(wb, category + '_단어목록.xlsx');
+}
+
+// ===================== Legacy Import/Export (kept for sample loading) =====================
+function loadSampleWords() {
+  let count = 0;
+  for (const s of SAMPLE_WORDS) {
+    const exists = state.words.some(w =>
+      w.word.toLowerCase() === s.word.toLowerCase()
+    );
+    if (!exists) {
+      state.words.push({
+        id: generateId(),
+        word: s.word,
+        meaning: s.meaning,
+        category: s.category || DEFAULT_CATEGORY,
+        addedDate: Date.now(),
+      });
+      count++;
+    }
+  }
+  saveWords();
+  renderCategoryCardsView();
+  showToast(count > 0 ? '샘플 ' + count + '개 추가 완료' : '이미 모든 샘플이 등록되어 있습니다.');
+}
+
+// ===================== Quiz Logic =====================
+let selectedMode = 'word_to_meaning';
+
+function resetQuizSetup() {
+  document.getElementById('quizSetup').style.display = 'block';
+  document.getElementById('quizInProgress').style.display = 'none';
+  document.getElementById('quizResult').style.display = 'none';
+
+  // Render category chips for quiz
+  renderQuizCategoryChips();
+  updateQuizCountHint();
+}
+
+function renderQuizCategoryChips() {
+  const categories = getCategories();
+  const countMap = {};
+  for (const cat of categories) {
+    countMap[cat] = state.words.filter(w => (w.category || DEFAULT_CATEGORY) === cat).length;
+  }
+
+  renderCategoryChips('quizCategoryChips', categories, state.selectedQuizCategory, countMap, (cat) => {
+    state.selectedQuizCategory = cat;
+    renderQuizCategoryChips();
+    updateQuizCountHint();
+  });
+}
+
+function updateQuizCountHint() {
+  const pool = getWordsByCategory(state.selectedQuizCategory);
+  const hint = document.getElementById('quizCountHint');
+  hint.textContent = '/ ' + pool.length + '개';
+
+  const countInput = document.getElementById('quizCount');
+  if (parseInt(countInput.value) > pool.length) {
+    countInput.value = pool.length;
+  }
+
+  const warning = document.getElementById('quizCategoryWarning');
+  const startBtn = document.getElementById('btnStartQuiz');
+
+  if (pool.length < 4) {
+    warning.style.display = 'block';
+    startBtn.disabled = true;
+  } else {
+    warning.style.display = 'none';
+    startBtn.disabled = false;
+  }
+}
+
+function startQuiz(mode, wordPool, count) {
+  if (wordPool.length < 4) {
+    showToast('최소 4개의 단어가 필요합니다.');
+    return null;
+  }
+
+  const questionCount = Math.min(count, wordPool.length);
+  const selected = shuffleArray(wordPool).slice(0, questionCount);
+
+  const questions = selected.map(item => {
+    const isWordToMeaning = mode === 'word_to_meaning';
+    const questionText = isWordToMeaning ? item.word : item.meaning;
+    const correctAnswer = isWordToMeaning ? item.meaning : item.word;
+
+    // Pick 3 wrong options from the pool
+    const others = wordPool.filter(w => w.id !== item.id);
+    const wrongOptions = shuffleArray(others)
+      .slice(0, 3)
+      .map(w => isWordToMeaning ? w.meaning : w.word);
+
+    const options = shuffleArray([correctAnswer, ...wrongOptions]);
+
+    return {
+      wordId: item.id,
+      word: item.word,
+      meaning: item.meaning,
+      category: item.category || DEFAULT_CATEGORY,
+      questionText,
+      correctAnswer,
+      options,
+    };
+  });
+
+  return {
+    mode,
+    questions,
+    currentIndex: 0,
+    score: 0,
+    wrongAnswers: [],
+  };
+}
+
+function renderQuizQuestion(quiz, containerPrefix) {
+  const q = quiz.questions[quiz.currentIndex];
+  const total = quiz.questions.length;
+  const idx = quiz.currentIndex;
+
+  const progressFill = document.getElementById(containerPrefix + 'ProgressFill') ||
+                       document.getElementById('quizProgressFill');
+  const progressText = document.getElementById(containerPrefix + 'ProgressText') ||
+                       document.getElementById('quizProgressText');
+  const questionLabel = document.getElementById(containerPrefix + 'QuestionLabel') ||
+                        document.getElementById('quizQuestionLabel');
+  const questionText = document.getElementById(containerPrefix + 'QuestionText') ||
+                       document.getElementById('quizQuestionText');
+  const optionsEl = document.getElementById(containerPrefix + 'Options') ||
+                    document.getElementById('quizOptions');
+
+  progressFill.style.width = `${((idx) / total) * 100}%`;
+  progressText.textContent = `${idx + 1} / ${total}`;
+  questionLabel.textContent = quiz.mode === 'word_to_meaning' ? '단어' : '뜻';
+  questionText.textContent = q.questionText;
+
+  if (quiz.mode === 'meaning_to_word') {
+    optionsEl.innerHTML = `
+      <div class="quiz-type-area">
+        <input type="text" class="quiz-type-input" id="quizTypeInput" placeholder="단어를 입력하세요" autocomplete="off">
+        <div class="quiz-type-answer-reveal" id="quizTypeReveal"></div>
+        <button class="btn btn-primary" id="quizTypeSubmit">확인</button>
+      </div>
+    `;
+    const input = optionsEl.querySelector('#quizTypeInput');
+    const submitBtn = optionsEl.querySelector('#quizTypeSubmit');
+    input.focus();
+    const submit = () => handleTypedAnswer(quiz, input, containerPrefix);
+    submitBtn.addEventListener('click', submit);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
+  } else {
+    optionsEl.innerHTML = q.options.map((opt, i) => `
+      <button class="quiz-option" data-index="${i}">${escapeHtml(opt)}</button>
+    `).join('');
+    optionsEl.querySelectorAll('.quiz-option').forEach(btn => {
+      btn.addEventListener('click', () => handleAnswer(quiz, btn, containerPrefix));
+    });
+  }
+}
+
+function handleTypedAnswer(quiz, input, containerPrefix) {
+  if (input.disabled) return;
+  const q = quiz.questions[quiz.currentIndex];
+  const typed = input.value.trim();
+  if (!typed) { input.focus(); return; }
+
+  const isCorrect = typed.toLowerCase() === q.correctAnswer.toLowerCase();
+  input.disabled = true;
+  const submitBtn = input.parentElement.querySelector('#quizTypeSubmit');
+  if (submitBtn) submitBtn.disabled = true;
+
+  const reveal = input.parentElement.querySelector('#quizTypeReveal');
+  if (isCorrect) {
+    quiz.score++;
+    input.classList.add('correct');
+    if (reveal) { reveal.textContent = '정답입니다!'; reveal.classList.add('show'); }
+  } else {
+    input.classList.add('wrong');
+    quiz.wrongAnswers.push({
+      wordId: q.wordId, word: q.word, meaning: q.meaning,
+      category: q.category || DEFAULT_CATEGORY,
+      wrongDate: Date.now(), testMode: quiz.mode,
+    });
+    if (reveal) { reveal.textContent = '정답: ' + q.correctAnswer; reveal.classList.add('show'); }
+  }
+
+  setTimeout(() => {
+    quiz.currentIndex++;
+    if (quiz.currentIndex < quiz.questions.length) {
+      renderQuizQuestion(quiz, containerPrefix);
+    } else {
+      finishQuiz(quiz, containerPrefix);
+    }
+  }, 1500);
+}
+
+function handleAnswer(quiz, btn, containerPrefix) {
+  const q = quiz.questions[quiz.currentIndex];
+  const selected = btn.textContent;
+  const isCorrect = selected === q.correctAnswer;
+
+  const optionsEl = btn.parentElement;
+  // Disable all buttons
+  optionsEl.querySelectorAll('.quiz-option').forEach(b => {
+    b.classList.add('disabled');
+    if (b.textContent === q.correctAnswer) {
+      b.classList.add('correct');
+    }
+  });
+
+  if (isCorrect) {
+    quiz.score++;
+    btn.classList.add('correct');
+  } else {
+    btn.classList.add('wrong');
+    quiz.wrongAnswers.push({
+      wordId: q.wordId,
+      word: q.word,
+      meaning: q.meaning,
+      category: q.category || DEFAULT_CATEGORY,
+      wrongDate: Date.now(),
+      testMode: quiz.mode,
+    });
+  }
+
+  setTimeout(() => {
+    quiz.currentIndex++;
+    if (quiz.currentIndex < quiz.questions.length) {
+      renderQuizQuestion(quiz, containerPrefix);
+    } else {
+      finishQuiz(quiz, containerPrefix);
+    }
+  }, 1500);
+}
+
+function finishQuiz(quiz, containerPrefix) {
+  // Save wrong answers
+  for (const wrong of quiz.wrongAnswers) {
+    const exists = state.wrongWords.some(w =>
+      w.wordId === wrong.wordId && w.testMode === wrong.testMode
+    );
+    if (!exists) {
+      state.wrongWords.push(wrong);
+    }
+  }
+  saveWrongWords();
+
+  if (containerPrefix === 'review') {
+    renderReviewResult(quiz);
+    return;
+  }
+
+  // Show result
+  document.getElementById('quizInProgress').style.display = 'none';
+  document.getElementById('quizResult').style.display = 'block';
+
+  const total = quiz.questions.length;
+  const score = quiz.score;
+  const pct = Math.round((score / total) * 100);
+
+  document.getElementById('resultScoreNumber').textContent = score + '/' + total;
+  document.getElementById('resultScoreLabel').textContent = pct + '%';
+
+  const fill = document.getElementById('resultProgressFill');
+  fill.className = 'result-progress-fill';
+  if (pct >= 80) fill.classList.add('success');
+  else if (pct >= 50) fill.classList.add('warning');
+  else fill.classList.add('danger');
+
+  // Animate after a frame
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      fill.style.width = pct + '%';
+    });
+  });
+
+  // Wrong list
+  const wrongCard = document.getElementById('resultWrongCard');
+  const wrongList = document.getElementById('resultWrongList');
+
+  if (quiz.wrongAnswers.length > 0) {
+    wrongCard.style.display = 'block';
+    wrongList.innerHTML = quiz.wrongAnswers.map(w => `
+      <li class="result-wrong-item">
+        <span class="result-wrong-word">${escapeHtml(w.word)}</span>
+        <span class="result-wrong-meaning">${escapeHtml(w.meaning)}</span>
+      </li>
+    `).join('');
+  } else {
+    wrongCard.style.display = 'none';
+  }
+}
+
+// ===================== Review =====================
+function renderReviewList() {
+  // Reset review quiz area
+  document.getElementById('reviewList').style.display = 'block';
+  document.getElementById('reviewQuizArea').style.display = 'none';
+  document.getElementById('reviewQuizArea').innerHTML = '';
+
+  const list = document.getElementById('reviewWordList');
+  const empty = document.getElementById('reviewEmptyState');
+  const count = document.getElementById('reviewCount');
+
+  // Render category chips for review
+  const wrongCats = getWrongCategories();
+  const countMap = {};
+  for (const cat of wrongCats) {
+    // Count unique wordIds per category
+    const seen = new Set();
+    for (const w of state.wrongWords) {
+      if ((w.category || DEFAULT_CATEGORY) === cat && !seen.has(w.wordId)) {
+        seen.add(w.wordId);
+      }
+    }
+    countMap[cat] = seen.size;
+  }
+
+  renderCategoryChips('reviewCategoryChips', wrongCats, state.selectedReviewCategory, countMap, (cat) => {
+    state.selectedReviewCategory = cat;
+    renderReviewList();
+  });
+
+  // Get wrong words filtered by category
+  const filteredWrong = getWrongWordsByCategory(state.selectedReviewCategory);
+
+  // Deduplicate by wordId
+  const unique = [];
+  const seen = new Set();
+  for (const w of filteredWrong) {
+    if (!seen.has(w.wordId)) {
+      seen.add(w.wordId);
+      unique.push(w);
+    }
+  }
+
+  count.textContent = unique.length + '개';
+
+  if (unique.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    document.getElementById('btnStartReview').style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  document.getElementById('btnStartReview').style.display = 'inline-flex';
+
+  list.innerHTML = unique.map(w => `
+    <li class="word-item">
+      <div class="word-item-content">
+        <div class="word-item-word">${escapeHtml(w.word)}<span class="category-badge">${escapeHtml(w.category || DEFAULT_CATEGORY)}</span></div>
+        <div class="word-item-meaning">${escapeHtml(w.meaning)}</div>
+        <div class="word-item-date">${formatDate(w.wrongDate)}</div>
+      </div>
+    </li>
+  `).join('');
+}
+
+function startReviewQuiz() {
+  // Build pool from wrong words filtered by selected category
+  const filteredWrong = getWrongWordsByCategory(state.selectedReviewCategory);
+  const unique = [];
+  const seen = new Set();
+  for (const w of filteredWrong) {
+    if (!seen.has(w.wordId)) {
+      seen.add(w.wordId);
+      unique.push(w);
+    }
+  }
+
+  // We need the full word pool for generating wrong options
+  if (state.words.length < 4) {
+    showToast('최소 4개의 단어가 필요합니다.');
+    return;
+  }
+
+  if (unique.length === 0) {
+    showToast('복습할 단어가 없습니다.');
+    return;
+  }
+
+  // Map wrong words to word objects
+  const reviewPool = unique.map(w => ({
+    id: w.wordId,
+    word: w.word,
+    meaning: w.meaning,
+    category: w.category || DEFAULT_CATEGORY,
+  }));
+
+  const quiz = startQuiz('word_to_meaning', state.words.length >= 4 ? reviewPool.length >= 4 ? reviewPool : state.words : state.words, reviewPool.length);
+  if (!quiz) return;
+
+  // Override questions to use review pool words as questions but full pool for options
+  const questions = reviewPool.map(item => {
+    const questionText = item.word;
+    const correctAnswer = item.meaning;
+    const others = state.words.filter(w => w.id !== item.id);
+    const wrongOptions = shuffleArray(others).slice(0, 3).map(w => w.meaning);
+    const options = shuffleArray([correctAnswer, ...wrongOptions]);
+    return {
+      wordId: item.id,
+      word: item.word,
+      meaning: item.meaning,
+      category: item.category || DEFAULT_CATEGORY,
+      questionText,
+      correctAnswer,
+      options,
+    };
+  });
+
+  quiz.questions = shuffleArray(questions);
+  quiz.mode = 'word_to_meaning';
+  state.reviewQuiz = quiz;
+
+  document.getElementById('reviewList').style.display = 'none';
+  const area = document.getElementById('reviewQuizArea');
+  area.style.display = 'block';
+  area.innerHTML = `
+    <div class="card">
+      <div class="quiz-progress">
+        <div class="quiz-progress-bar">
+          <div class="quiz-progress-fill" id="reviewProgressFill"></div>
+        </div>
+        <div class="quiz-progress-text" id="reviewProgressText">1 / ${quiz.questions.length}</div>
+      </div>
+      <div class="quiz-question">
+        <div class="quiz-question-label" id="reviewQuestionLabel">단어</div>
+        <div class="quiz-question-text" id="reviewQuestionText"></div>
+      </div>
+      <div class="quiz-options" id="reviewOptions"></div>
+    </div>
+  `;
+
+  renderQuizQuestion(quiz, 'review');
+}
+
+function renderReviewResult(quiz) {
+  const total = quiz.questions.length;
+  const score = quiz.score;
+  const pct = Math.round((score / total) * 100);
+
+  // Remove correctly answered words from wrong list
+  const correctIds = new Set();
+  const wrongIds = new Set(quiz.wrongAnswers.map(w => w.wordId));
+  for (const q of quiz.questions) {
+    if (!wrongIds.has(q.wordId)) {
+      correctIds.add(q.wordId);
+    }
+  }
+  state.wrongWords = state.wrongWords.filter(w => !correctIds.has(w.wordId));
+  saveWrongWords();
+
+  const area = document.getElementById('reviewQuizArea');
+  let fillClass = 'success';
+  if (pct < 80) fillClass = pct >= 50 ? 'warning' : 'danger';
+
+  area.innerHTML = `
+    <div class="card">
+      <div class="result-score">
+        <div class="result-score-number">${score}/${total}</div>
+        <div class="result-score-label">${pct}%</div>
+      </div>
+      <div class="result-progress-bar">
+        <div class="result-progress-fill ${fillClass}" id="reviewResultFill"></div>
+      </div>
+    </div>
+    ${quiz.wrongAnswers.length > 0 ? `
+    <div class="card">
+      <div class="card-title">아직 틀린 단어</div>
+      <ul class="result-wrong-list">
+        ${quiz.wrongAnswers.map(w => `
+          <li class="result-wrong-item">
+            <span class="result-wrong-word">${escapeHtml(w.word)}</span>
+            <span class="result-wrong-meaning">${escapeHtml(w.meaning)}</span>
+          </li>
+        `).join('')}
+      </ul>
+    </div>` : `
+    <div class="card">
+      <div class="empty-state">
+        <div class="empty-state-icon">&#127881;</div>
+        <p>모두 맞혔습니다!</p>
+      </div>
+    </div>`}
+    <div class="btn-group" style="margin-top:12px;">
+      <button class="btn btn-primary" id="btnBackToReview">돌아가기</button>
+    </div>
+  `;
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const fill = document.getElementById('reviewResultFill');
+      if (fill) fill.style.width = pct + '%';
+    });
+  });
+
+  document.getElementById('btnBackToReview').addEventListener('click', renderReviewList);
+}
+
+// ===================== Event Bindings =====================
+function init() {
+  initTheme();
+  loadData();
+
+  // First visit: load sample words
+  if (!localStorage.getItem(STORAGE_KEYS.FIRST_VISIT)) {
+    localStorage.setItem(STORAGE_KEYS.FIRST_VISIT, 'true');
+    loadSampleWords();
+  }
+
+  // Initial render of manage tab
+  renderCategoryCardsView();
+
+  // Theme toggle
+  document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+
+  // Tab navigation
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // ===== Manage Tab Event Listeners =====
+
+  // 뒤로 버튼
+  document.getElementById('btnBackToCategoryView').addEventListener('click', switchToCategoryView);
+
+  // 검색 입력
+  document.getElementById('manageSearchInput').addEventListener('input', e => {
+    renderManageWordList(e.target.value);
+  });
+
+  // 엑셀 업로드 버튼 (단어 목록 뷰)
+  document.getElementById('btnUploadExcelForCategory').addEventListener('click', () => {
+    state._pendingExcelCategory = state.selectedManageCategoryForWords;
+    document.getElementById('excelFileInputManage').click();
+  });
+
+  // 엑셀 다운로드 버튼
+  document.getElementById('btnDownloadExcelForCategory').addEventListener('click', () => {
+    downloadExcelForCategory(state.selectedManageCategoryForWords);
+  });
+
+  // 파일 인풋 변경
+  document.getElementById('excelFileInputManage').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file || !state._pendingExcelCategory) return;
+    importExcelForCategory(file, state._pendingExcelCategory);
+    e.target.value = '';
+    state._pendingExcelCategory = null;
+  });
+
+  // 카테고리 모달 버튼
+  document.getElementById('categoryModalCancelBtn').addEventListener('click', closeCategoryModal);
+  document.getElementById('categoryModalConfirmBtn').addEventListener('click', () => {
+    const name = document.getElementById('categoryModalInput').value.trim();
+    closeCategoryModal();
+    if (_categoryModalCallback) _categoryModalCallback(name);
+  });
+  document.getElementById('categoryModalInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') document.getElementById('categoryModalConfirmBtn').click();
+    if (e.key === 'Escape') closeCategoryModal();
+  });
+
+  // 확인 다이얼로그 버튼
+  document.getElementById('confirmModalCancelBtn').addEventListener('click', closeConfirmDialog);
+  document.getElementById('confirmModalConfirmBtn').addEventListener('click', () => {
+    if (_confirmCallback) _confirmCallback();
+    closeConfirmDialog();
+  });
+
+  // ===== Quiz Event Listeners =====
+
+  // Quiz mode selection
+  document.querySelectorAll('.mode-card').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+      card.classList.add('selected');
+      selectedMode = card.dataset.mode;
+    });
+  });
+
+  // Start quiz
+  document.getElementById('btnStartQuiz').addEventListener('click', () => {
+    const count = parseInt(document.getElementById('quizCount').value) || 10;
+    const wordPool = getWordsByCategory(state.selectedQuizCategory);
+    const quiz = startQuiz(selectedMode, wordPool, count);
+    if (!quiz) return;
+    state.currentQuiz = quiz;
+    document.getElementById('quizSetup').style.display = 'none';
+    document.getElementById('quizInProgress').style.display = 'block';
+    document.getElementById('quizResult').style.display = 'none';
+    renderQuizQuestion(quiz, 'quiz');
+  });
+
+  // Retry quiz
+  document.getElementById('btnRetryQuiz').addEventListener('click', () => {
+    document.getElementById('resultProgressFill').style.width = '0';
+    resetQuizSetup();
+  });
+
+  // Go to review from result
+  document.getElementById('btnGoReview').addEventListener('click', () => {
+    switchTab('review');
+  });
+
+  // ===== Review Event Listeners =====
+
+  // Start review quiz
+  document.getElementById('btnStartReview').addEventListener('click', startReviewQuiz);
+
+  // Clear review
+  document.getElementById('btnClearReview').addEventListener('click', () => {
+    if (confirm('틀린 단어 목록을 모두 초기화하시겠습니까?')) {
+      state.wrongWords = [];
+      saveWrongWords();
+      renderReviewList();
+      showToast('복습 목록이 초기화되었습니다.');
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
