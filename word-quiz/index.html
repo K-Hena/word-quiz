@@ -1089,6 +1089,109 @@ body {
   .category-chip { padding: 5px 10px; font-size: 12px; }
   .category-cards-grid { grid-template-columns: 1fr; }
 }
+
+/* ========== Quiz Range Selection ========== */
+.range-toggle-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.range-toggle-btn {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+.range-toggle-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.range-toggle-btn:hover:not(.active) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.range-section {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.range-size-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.range-size-row label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+.range-select {
+  padding: 7px 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color var(--transition);
+}
+.range-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.range-segments-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.range-seg-btn {
+  padding: 7px 12px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition);
+  white-space: nowrap;
+}
+.range-seg-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.range-seg-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+.range-info-text {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  padding: 6px 10px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-color);
+}
+.range-info-text.selected {
+  color: var(--success);
+  border-color: var(--success);
+  background: var(--success-bg);
+}
 </style>
 </head>
 <body>
@@ -1213,6 +1316,26 @@ body {
           <div class="category-chips" id="quizCategoryChips"></div>
           <div class="quiz-category-warning" id="quizCategoryWarning">선택한 카테고리에 단어가 4개 미만입니다. (최소 4개 필요)</div>
 
+          <!-- 범위 선택 -->
+          <div class="card-title" style="font-size:0.9rem; margin-bottom:10px; margin-top:4px;">범위 선택</div>
+          <div class="range-toggle-row">
+            <button class="range-toggle-btn active" data-range-mode="all">전체 단어</button>
+            <button class="range-toggle-btn" data-range-mode="range">구간 지정</button>
+          </div>
+          <div id="quizRangeSection" class="range-section" style="display:none;">
+            <div class="range-size-row">
+              <label>구간 크기</label>
+              <select id="quizRangeSize" class="range-select">
+                <option value="50">50개씩</option>
+                <option value="100" selected>100개씩</option>
+                <option value="200">200개씩</option>
+                <option value="500">500개씩</option>
+              </select>
+            </div>
+            <div class="range-segments-wrap" id="quizRangeSegments"></div>
+            <div class="range-info-text" id="quizRangeInfo">구간을 선택하세요</div>
+          </div>
+
           <div class="quiz-count-row">
             <label for="quizCount">문제 수</label>
             <input type="number" id="quizCount" min="1" value="10">
@@ -1321,6 +1444,9 @@ const state = {
   currentManageView: 'categories', // 'categories' | 'wordList'
   selectedManageCategoryForWords: null, // 현재 보고 있는 카테고리명
   _pendingExcelCategory: null,
+  quizRangeMode: 'all',          // 'all' | 'range'
+  quizRangeSize: 100,            // 구간 크기
+  quizRangeSelected: null,       // { start: 1, end: 100 } 또는 null
 };
 
 // ===================== Sample Data =====================
@@ -1856,8 +1982,14 @@ function resetQuizSetup() {
   document.getElementById('quizInProgress').style.display = 'none';
   document.getElementById('quizResult').style.display = 'none';
 
-  // Render category chips for quiz
   renderQuizCategoryChips();
+  // 범위 토글 버튼 UI 동기화
+  document.querySelectorAll('.range-toggle-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.rangeMode === state.quizRangeMode);
+  });
+  const rangeSection = document.getElementById('quizRangeSection');
+  if (rangeSection) rangeSection.style.display = state.quizRangeMode === 'range' ? 'flex' : 'none';
+  if (state.quizRangeMode === 'range') renderRangeSegments();
   updateQuizCountHint();
 }
 
@@ -1870,13 +2002,17 @@ function renderQuizCategoryChips() {
 
   renderCategoryChips('quizCategoryChips', categories, state.selectedQuizCategory, countMap, (cat) => {
     state.selectedQuizCategory = cat;
+    state.quizRangeSelected = null;  // 카테고리 변경 시 범위 초기화
     renderQuizCategoryChips();
+    if (state.quizRangeMode === 'range') renderRangeSegments();
     updateQuizCountHint();
   });
 }
 
 function updateQuizCountHint() {
-  const pool = getWordsByCategory(state.selectedQuizCategory);
+  const pool = state.quizRangeMode === 'range' && state.quizRangeSelected
+    ? getWordsInRange(state.selectedQuizCategory, state.quizRangeSelected)
+    : getWordsInRange(state.selectedQuizCategory, null);
   const hint = document.getElementById('quizCountHint');
   hint.textContent = '/ ' + pool.length + '개';
 
@@ -1894,6 +2030,72 @@ function updateQuizCountHint() {
   } else {
     warning.style.display = 'none';
     startBtn.disabled = false;
+  }
+}
+
+// ===================== Quiz Range =====================
+function getWordsInRange(category, range) {
+  // addedDate 오름차순 정렬 (업로드/추가 순서)
+  let pool = [...getWordsByCategory(category)].sort((a, b) => (a.addedDate || 0) - (b.addedDate || 0));
+  if (!range) return pool;
+  return pool.slice(range.start - 1, range.end);
+}
+
+function renderRangeSegments() {
+  const pool = getWordsInRange(state.selectedQuizCategory, null);
+  const size = state.quizRangeSize;
+  const total = pool.length;
+  const container = document.getElementById('quizRangeSegments');
+  const infoEl = document.getElementById('quizRangeInfo');
+
+  if (total === 0) {
+    container.innerHTML = '';
+    infoEl.textContent = '단어가 없습니다.';
+    infoEl.className = 'range-info-text';
+    return;
+  }
+
+  const segments = [];
+  let start = 1;
+  while (start <= total) {
+    const end = Math.min(start + size - 1, total);
+    segments.push({ start, end });
+    start = end + 1;
+  }
+
+  container.innerHTML = segments.map((seg, i) => {
+    const isActive = state.quizRangeSelected &&
+      state.quizRangeSelected.start === seg.start &&
+      state.quizRangeSelected.end === seg.end;
+    return `<button class="range-seg-btn${isActive ? ' active' : ''}"
+      data-start="${seg.start}" data-end="${seg.end}">
+      ${i + 1}구간<br><span style="font-size:0.75rem;opacity:0.8;">${seg.start}~${seg.end}</span>
+    </button>`;
+  }).join('');
+
+  container.querySelectorAll('.range-seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      container.querySelectorAll('.range-seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.quizRangeSelected = {
+        start: parseInt(btn.dataset.start),
+        end: parseInt(btn.dataset.end),
+      };
+      const count = state.quizRangeSelected.end - state.quizRangeSelected.start + 1;
+      infoEl.textContent = `선택: ${state.quizRangeSelected.start}~${state.quizRangeSelected.end}번 단어 (${count}개)`;
+      infoEl.className = 'range-info-text selected';
+      updateQuizCountHint();
+    });
+  });
+
+  // 현재 선택 상태 반영
+  if (state.quizRangeSelected) {
+    const count = state.quizRangeSelected.end - state.quizRangeSelected.start + 1;
+    infoEl.textContent = `선택: ${state.quizRangeSelected.start}~${state.quizRangeSelected.end}번 단어 (${count}개)`;
+    infoEl.className = 'range-info-text selected';
+  } else {
+    infoEl.textContent = '구간을 선택하세요';
+    infoEl.className = 'range-info-text';
   }
 }
 
@@ -2414,10 +2616,36 @@ function init() {
     });
   });
 
+  // 범위 선택 토글
+  document.querySelectorAll('.range-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.rangeMode;
+      state.quizRangeMode = mode;
+      state.quizRangeSelected = null;
+      document.querySelectorAll('.range-toggle-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.rangeMode === mode);
+      });
+      const rangeSection = document.getElementById('quizRangeSection');
+      rangeSection.style.display = mode === 'range' ? 'flex' : 'none';
+      if (mode === 'range') renderRangeSegments();
+      updateQuizCountHint();
+    });
+  });
+
+  // 구간 크기 변경
+  document.getElementById('quizRangeSize').addEventListener('change', e => {
+    state.quizRangeSize = parseInt(e.target.value);
+    state.quizRangeSelected = null;
+    renderRangeSegments();
+    updateQuizCountHint();
+  });
+
   // Start quiz
   document.getElementById('btnStartQuiz').addEventListener('click', () => {
     const count = parseInt(document.getElementById('quizCount').value) || 10;
-    const wordPool = getWordsByCategory(state.selectedQuizCategory);
+    const wordPool = state.quizRangeMode === 'range' && state.quizRangeSelected
+      ? getWordsInRange(state.selectedQuizCategory, state.quizRangeSelected)
+      : getWordsInRange(state.selectedQuizCategory, null);
     const quiz = startQuiz(selectedMode, wordPool, count);
     if (!quiz) return;
     state.currentQuiz = quiz;
