@@ -2,9 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>단어 시험 앱</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
 <style>
 /* ========== CSS Variables ========== */
 :root {
@@ -1192,14 +1196,108 @@ body {
   border-color: var(--success);
   background: var(--success-bg);
 }
+
+/* ========== iPad / Tablet ========== */
+@media (min-width: 481px) and (max-width: 1024px) {
+  .main {
+    max-width: 720px;
+    padding: 24px 24px 60px;
+  }
+  .tab-btn {
+    padding: 12px 20px;
+    font-size: 0.95rem;
+  }
+  .quiz-option {
+    padding: 16px 20px;
+    font-size: 1rem;
+    min-height: 50px;
+  }
+  .mode-card {
+    padding: 24px 20px;
+  }
+  .btn {
+    min-height: 44px;
+  }
+  .category-cards-grid {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+}
+
+/* ========== Safe Area (iPhone X+, iPad Pro notch) ========== */
+@supports (padding: max(0px)) {
+  .header {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+  body {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* ========== Touch Devices (remove hover effects) ========== */
+@media (hover: none) {
+  .quiz-option:hover:not(.disabled) {
+    border-color: var(--border-color);
+    background: var(--bg-card);
+  }
+  .btn-primary:hover {
+    background: var(--accent);
+    box-shadow: none;
+  }
+  .category-chip:hover {
+    border-color: var(--border-color);
+    color: var(--text-secondary);
+  }
+  .category-card:not(.add-category-card):hover {
+    border-color: var(--border-color);
+    box-shadow: none;
+    transform: none;
+  }
+}
+
+/* ========== iOS Input Fix ========== */
+input, select, textarea {
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: var(--radius-sm);
+}
 </style>
 </head>
 <body>
+
+<!-- Login Screen -->
+<div id="loginScreen" style="display:none; position:fixed; inset:0; background:var(--bg-primary); z-index:1000; display:flex; align-items:center; justify-content:center; padding:20px;">
+  <div style="width:100%; max-width:360px;">
+    <h1 style="text-align:center; font-size:1.5rem; font-weight:800; color:var(--accent); margin-bottom:8px;">단어 시험</h1>
+    <p style="text-align:center; font-size:0.9rem; color:var(--text-muted); margin-bottom:32px;">계정으로 로그인하세요</p>
+
+    <!-- 탭 -->
+    <div style="display:flex; background:var(--bg-secondary); border-radius:var(--radius-md); padding:4px; margin-bottom:24px;">
+      <button id="loginTabBtn" onclick="switchAuthTab('login')" style="flex:1; padding:10px; border:none; background:var(--accent); color:#fff; border-radius:var(--radius-sm); font-size:0.9rem; font-weight:600; cursor:pointer; transition:all var(--transition);">로그인</button>
+      <button id="signupTabBtn" onclick="switchAuthTab('signup')" style="flex:1; padding:10px; border:none; background:transparent; color:var(--text-muted); border-radius:var(--radius-sm); font-size:0.9rem; font-weight:500; cursor:pointer; transition:all var(--transition);">회원가입</button>
+    </div>
+
+    <div id="authForm">
+      <div style="margin-bottom:12px;">
+        <input type="email" id="authEmail" placeholder="이메일" autocomplete="email" style="width:100%; padding:12px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-sm); background:var(--bg-card); color:var(--text-primary); font-size:1rem; outline:none; box-sizing:border-box;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <input type="password" id="authPassword" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" style="width:100%; padding:12px 14px; border:1.5px solid var(--border-color); border-radius:var(--radius-sm); background:var(--bg-card); color:var(--text-primary); font-size:1rem; outline:none; box-sizing:border-box;">
+      </div>
+      <div id="authError" style="display:none; color:var(--danger); font-size:0.85rem; margin-bottom:12px; padding:8px 12px; background:var(--danger-bg); border-radius:var(--radius-sm);"></div>
+      <button id="authSubmitBtn" onclick="handleAuthSubmit()" style="width:100%; padding:14px; background:var(--accent); color:#fff; border:none; border-radius:var(--radius-sm); font-size:1rem; font-weight:600; cursor:pointer; transition:background var(--transition);">로그인</button>
+    </div>
+  </div>
+</div>
 
 <!-- Header -->
 <header class="header">
   <div class="header-top">
     <h1>단어 시험</h1>
+    <div id="userInfo" style="display:none; display:flex; align-items:center; gap:8px;">
+      <span id="userEmail" style="font-size:0.8rem; color:var(--text-muted); max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+      <button onclick="handleLogout()" style="background:transparent; border:1px solid var(--border-color); border-radius:20px; padding:5px 12px; font-size:0.8rem; color:var(--text-muted); cursor:pointer; transition:all var(--transition); white-space:nowrap;">로그아웃</button>
+    </div>
   </div>
   <nav class="tabs">
     <button class="tab-btn active" data-tab="manage">단어 관리</button>
@@ -1422,6 +1520,130 @@ body {
    Word Quiz App - Single File Application
    ================================================================== */
 
+// ===================== Firebase 설정 =====================
+// TODO: Firebase 콘솔에서 프로젝트 생성 후 아래 값을 교체하세요
+// firebase.google.com → 프로젝트 → 프로젝트 설정 → 웹 앱 → 구성 복사
+const FIREBASE_CONFIG = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_PROJECT_ID.appspot.com",
+  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
+
+let firebaseApp = null;
+let auth = null;
+let db = null;
+let currentUser = null;
+
+function initFirebase() {
+  try {
+    if (FIREBASE_CONFIG.apiKey === 'YOUR_API_KEY') {
+      console.warn('Firebase 설정이 필요합니다. FIREBASE_CONFIG를 채워주세요.');
+      return false;
+    }
+    firebaseApp = firebase.initializeApp(FIREBASE_CONFIG);
+    auth = firebase.auth();
+    db = firebase.firestore();
+    return true;
+  } catch (e) {
+    console.error('Firebase 초기화 실패:', e);
+    return false;
+  }
+}
+
+// ===================== 인증 탭 전환 =====================
+let _authMode = 'login';
+function switchAuthTab(mode) {
+  _authMode = mode;
+  const isLogin = mode === 'login';
+  document.getElementById('loginTabBtn').style.background = isLogin ? 'var(--accent)' : 'transparent';
+  document.getElementById('loginTabBtn').style.color = isLogin ? '#fff' : 'var(--text-muted)';
+  document.getElementById('signupTabBtn').style.background = isLogin ? 'transparent' : 'var(--accent)';
+  document.getElementById('signupTabBtn').style.color = isLogin ? 'var(--text-muted)' : '#fff';
+  document.getElementById('authSubmitBtn').textContent = isLogin ? '로그인' : '회원가입';
+  document.getElementById('authPassword').autocomplete = isLogin ? 'current-password' : 'new-password';
+  document.getElementById('authError').style.display = 'none';
+}
+
+// ===================== 인증 제출 =====================
+async function handleAuthSubmit() {
+  if (!auth) { showToast('Firebase 설정이 필요합니다.'); return; }
+  const email = document.getElementById('authEmail').value.trim();
+  const password = document.getElementById('authPassword').value;
+  const errorEl = document.getElementById('authError');
+  const submitBtn = document.getElementById('authSubmitBtn');
+
+  if (!email || !password) {
+    errorEl.textContent = '이메일과 비밀번호를 입력하세요.';
+    errorEl.style.display = 'block';
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = '처리 중...';
+  errorEl.style.display = 'none';
+
+  try {
+    if (_authMode === 'login') {
+      await auth.signInWithEmailAndPassword(email, password);
+    } else {
+      await auth.createUserWithEmailAndPassword(email, password);
+    }
+  } catch (e) {
+    const messages = {
+      'auth/user-not-found': '등록되지 않은 이메일입니다.',
+      'auth/wrong-password': '비밀번호가 틀렸습니다.',
+      'auth/email-already-in-use': '이미 사용 중인 이메일입니다.',
+      'auth/weak-password': '비밀번호는 6자 이상이어야 합니다.',
+      'auth/invalid-email': '올바른 이메일 형식이 아닙니다.',
+      'auth/invalid-credential': '이메일 또는 비밀번호가 올바르지 않습니다.',
+    };
+    errorEl.textContent = messages[e.code] || e.message;
+    errorEl.style.display = 'block';
+    submitBtn.disabled = false;
+    submitBtn.textContent = _authMode === 'login' ? '로그인' : '회원가입';
+  }
+}
+
+// ===================== 로그아웃 =====================
+async function handleLogout() {
+  if (!auth) return;
+  await auth.signOut();
+}
+
+// ===================== Firestore 저장/로드 =====================
+async function saveToFirestore() {
+  if (!db || !currentUser) return;
+  try {
+    await db.collection('users').doc(currentUser.uid).set({
+      words: state.words,
+      wrongWords: state.wrongWords,
+      emptyCategories: state.emptyCategories || [],
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    });
+  } catch (e) {
+    console.error('Firestore 저장 실패:', e);
+  }
+}
+
+async function loadFromFirestore() {
+  if (!db || !currentUser) return;
+  try {
+    const doc = await db.collection('users').doc(currentUser.uid).get();
+    if (doc.exists) {
+      const data = doc.data();
+      state.words = data.words || [];
+      state.wrongWords = data.wrongWords || [];
+      state.emptyCategories = data.emptyCategories || [];
+      migrateData();
+    }
+  } catch (e) {
+    console.error('Firestore 로드 실패:', e);
+  }
+}
+
 // ===================== Storage Keys =====================
 const STORAGE_KEYS = {
   WORDS: 'wq_words',
@@ -1475,10 +1697,12 @@ function generateId() {
 
 function saveWords() {
   localStorage.setItem(STORAGE_KEYS.WORDS, JSON.stringify(state.words));
+  if (currentUser) saveToFirestore();
 }
 
 function saveWrongWords() {
   localStorage.setItem(STORAGE_KEYS.WRONG, JSON.stringify(state.wrongWords));
+  if (currentUser) saveToFirestore();
 }
 
 function loadData() {
@@ -1814,6 +2038,7 @@ function addCategory(name) {
   if (!state.emptyCategories) state.emptyCategories = [];
   state.emptyCategories.push(trimmed);
   localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+    if (currentUser) saveToFirestore();
   showToast('"' + trimmed + '" 카테고리가 추가되었습니다.');
   renderCategoryCardsView();
 }
@@ -1831,6 +2056,7 @@ function renameCategory(oldName, newName) {
   if (state.emptyCategories) {
     state.emptyCategories = state.emptyCategories.map(c => c === oldName ? trimmed : c);
     localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+    if (currentUser) saveToFirestore();
   }
   saveWords(); saveWrongWords();
   showToast('"' + oldName + '" → "' + trimmed + '" 이름이 변경되었습니다.');
@@ -1843,6 +2069,7 @@ function deleteCategory(category) {
   if (state.emptyCategories) {
     state.emptyCategories = state.emptyCategories.filter(c => c !== category);
     localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+    if (currentUser) saveToFirestore();
   }
   saveWords(); saveWrongWords();
   showToast('"' + category + '" 카테고리가 삭제되었습니다.');
@@ -1919,6 +2146,7 @@ function importExcelForCategory(file, category) {
       if (added > 0 && state.emptyCategories) {
         state.emptyCategories = state.emptyCategories.filter(c => c !== category);
         localStorage.setItem('wq_empty_cats', JSON.stringify(state.emptyCategories));
+    if (currentUser) saveToFirestore();
       }
 
       saveWords();
@@ -2540,15 +2768,67 @@ function renderReviewResult(quiz) {
 
 // ===================== Event Bindings =====================
 function init() {
-  loadData();
+  loadData(); // localStorage에서 일단 로드
 
+  // Firebase 초기화
+  const firebaseReady = initFirebase();
+
+  if (firebaseReady) {
+    // 로그인 화면 표시 (Firebase 준비됨)
+    showLoginScreen();
+
+    // 인증 상태 감지
+    auth.onAuthStateChanged(async (user) => {
+      if (user) {
+        // 로그인 성공
+        currentUser = user;
+        await loadFromFirestore(); // Firestore에서 데이터 로드 (덮어쓰기)
+        hideLoginScreen(user.email);
+        startApp();
+      } else {
+        // 로그아웃
+        currentUser = null;
+        showLoginScreen();
+      }
+    });
+
+    // Enter 키로 로그인
+    document.getElementById('authEmail').addEventListener('keydown', e => {
+      if (e.key === 'Enter') document.getElementById('authPassword').focus();
+    });
+    document.getElementById('authPassword').addEventListener('keydown', e => {
+      if (e.key === 'Enter') handleAuthSubmit();
+    });
+
+  } else {
+    // Firebase 미설정: localStorage 모드로 동작 (기존 방식)
+    document.getElementById('loginScreen').style.display = 'none';
+    startApp();
+  }
+}
+
+function showLoginScreen() {
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.querySelector('.header').style.display = 'none';
+  document.querySelector('.main').style.display = 'none';
+}
+
+function hideLoginScreen(email) {
+  document.getElementById('loginScreen').style.display = 'none';
+  document.querySelector('.header').style.display = '';
+  document.querySelector('.main').style.display = '';
+  document.getElementById('userInfo').style.display = 'flex';
+  document.getElementById('userEmail').textContent = email;
+}
+
+function startApp() {
   // First visit: load sample words
-  if (!localStorage.getItem(STORAGE_KEYS.FIRST_VISIT)) {
+  if (!localStorage.getItem(STORAGE_KEYS.FIRST_VISIT) && state.words.length === 0) {
     localStorage.setItem(STORAGE_KEYS.FIRST_VISIT, 'true');
     loadSampleWords();
   }
 
-  // Initial render of manage tab
+  // Initial render
   renderCategoryCardsView();
 
   // Tab navigation
@@ -2556,28 +2836,18 @@ function init() {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
   });
 
-  // ===== Manage Tab Event Listeners =====
-
-  // 뒤로 버튼
+  // ===== Manage Tab =====
   document.getElementById('btnBackToCategoryView').addEventListener('click', switchToCategoryView);
-
-  // 검색 입력
   document.getElementById('manageSearchInput').addEventListener('input', e => {
     renderManageWordList(e.target.value);
   });
-
-  // 엑셀 업로드 버튼 (단어 목록 뷰)
   document.getElementById('btnUploadExcelForCategory').addEventListener('click', () => {
     state._pendingExcelCategory = state.selectedManageCategoryForWords;
     document.getElementById('excelFileInputManage').click();
   });
-
-  // 엑셀 다운로드 버튼
   document.getElementById('btnDownloadExcelForCategory').addEventListener('click', () => {
     downloadExcelForCategory(state.selectedManageCategoryForWords);
   });
-
-  // 파일 인풋 변경
   document.getElementById('excelFileInputManage').addEventListener('change', e => {
     const file = e.target.files[0];
     if (!file || !state._pendingExcelCategory) return;
@@ -2585,8 +2855,6 @@ function init() {
     e.target.value = '';
     state._pendingExcelCategory = null;
   });
-
-  // 카테고리 모달 버튼
   document.getElementById('categoryModalCancelBtn').addEventListener('click', closeCategoryModal);
   document.getElementById('categoryModalConfirmBtn').addEventListener('click', () => {
     const name = document.getElementById('categoryModalInput').value.trim();
@@ -2597,17 +2865,13 @@ function init() {
     if (e.key === 'Enter') document.getElementById('categoryModalConfirmBtn').click();
     if (e.key === 'Escape') closeCategoryModal();
   });
-
-  // 확인 다이얼로그 버튼
   document.getElementById('confirmModalCancelBtn').addEventListener('click', closeConfirmDialog);
   document.getElementById('confirmModalConfirmBtn').addEventListener('click', () => {
     if (_confirmCallback) _confirmCallback();
     closeConfirmDialog();
   });
 
-  // ===== Quiz Event Listeners =====
-
-  // Quiz mode selection
+  // ===== Quiz =====
   document.querySelectorAll('.mode-card').forEach(card => {
     card.addEventListener('click', () => {
       document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
@@ -2615,8 +2879,37 @@ function init() {
       selectedMode = card.dataset.mode;
     });
   });
+  document.getElementById('btnStartQuiz').addEventListener('click', () => {
+    const count = parseInt(document.getElementById('quizCount').value) || 10;
+    const wordPool = state.quizRangeMode === 'range' && state.quizRangeSelected
+      ? getWordsInRange(state.selectedQuizCategory, state.quizRangeSelected)
+      : getWordsInRange(state.selectedQuizCategory, null);
+    const quiz = startQuiz(selectedMode, wordPool, count);
+    if (!quiz) return;
+    state.currentQuiz = quiz;
+    document.getElementById('quizSetup').style.display = 'none';
+    document.getElementById('quizInProgress').style.display = 'block';
+    document.getElementById('quizResult').style.display = 'none';
+    renderQuizQuestion(quiz, 'quiz');
+  });
+  document.getElementById('btnRetryQuiz').addEventListener('click', () => {
+    document.getElementById('resultProgressFill').style.width = '0';
+    resetQuizSetup();
+  });
+  document.getElementById('btnGoReview').addEventListener('click', () => switchTab('review'));
 
-  // 범위 선택 토글
+  // ===== Review =====
+  document.getElementById('btnStartReview').addEventListener('click', startReviewQuiz);
+  document.getElementById('btnClearReview').addEventListener('click', () => {
+    if (confirm('틀린 단어 목록을 모두 초기화하시겠습니까?')) {
+      state.wrongWords = [];
+      saveWrongWords();
+      renderReviewList();
+      showToast('복습 목록이 초기화되었습니다.');
+    }
+  });
+
+  // ===== Range Toggle =====
   document.querySelectorAll('.range-toggle-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       const mode = btn.dataset.rangeMode;
@@ -2631,55 +2924,17 @@ function init() {
       updateQuizCountHint();
     });
   });
+  const rangeSizeEl = document.getElementById('quizRangeSize');
+  if (rangeSizeEl) {
+    rangeSizeEl.addEventListener('change', e => {
+      state.quizRangeSize = parseInt(e.target.value);
+      state.quizRangeSelected = null;
+      renderRangeSegments();
+      updateQuizCountHint();
+    });
+  }
 
-  // 구간 크기 변경
-  document.getElementById('quizRangeSize').addEventListener('change', e => {
-    state.quizRangeSize = parseInt(e.target.value);
-    state.quizRangeSelected = null;
-    renderRangeSegments();
-    updateQuizCountHint();
-  });
-
-  // Start quiz
-  document.getElementById('btnStartQuiz').addEventListener('click', () => {
-    const count = parseInt(document.getElementById('quizCount').value) || 10;
-    const wordPool = state.quizRangeMode === 'range' && state.quizRangeSelected
-      ? getWordsInRange(state.selectedQuizCategory, state.quizRangeSelected)
-      : getWordsInRange(state.selectedQuizCategory, null);
-    const quiz = startQuiz(selectedMode, wordPool, count);
-    if (!quiz) return;
-    state.currentQuiz = quiz;
-    document.getElementById('quizSetup').style.display = 'none';
-    document.getElementById('quizInProgress').style.display = 'block';
-    document.getElementById('quizResult').style.display = 'none';
-    renderQuizQuestion(quiz, 'quiz');
-  });
-
-  // Retry quiz
-  document.getElementById('btnRetryQuiz').addEventListener('click', () => {
-    document.getElementById('resultProgressFill').style.width = '0';
-    resetQuizSetup();
-  });
-
-  // Go to review from result
-  document.getElementById('btnGoReview').addEventListener('click', () => {
-    switchTab('review');
-  });
-
-  // ===== Review Event Listeners =====
-
-  // Start review quiz
-  document.getElementById('btnStartReview').addEventListener('click', startReviewQuiz);
-
-  // Clear review
-  document.getElementById('btnClearReview').addEventListener('click', () => {
-    if (confirm('틀린 단어 목록을 모두 초기화하시겠습니까?')) {
-      state.wrongWords = [];
-      saveWrongWords();
-      renderReviewList();
-      showToast('복습 목록이 초기화되었습니다.');
-    }
-  });
+  resetQuizSetup();
 }
 
 document.addEventListener('DOMContentLoaded', init);
